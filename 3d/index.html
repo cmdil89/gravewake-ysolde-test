@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sister Ysolde — 3D Dialogue Close-Up</title>
+<style>
+:root{--bg:#060609;--panel:#100d15;--gold:#c8a45d;--gold2:#ebd094;--dim:#9e9280;--text:#efe7d8;--edge:rgba(200,164,93,.34);--edge-hi:rgba(235,208,148,.78);}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;background:radial-gradient(120% 80% at 50% 0%,#141320 0%,#060609 68%);color:var(--text);font-family:Georgia,"Palatino Linotype","Book Antiqua",Palatino,serif;overflow-x:hidden;}
+.app{width:100%;min-height:100dvh;max-width:490px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;}
+.stage-wrap{position:relative;width:100%;aspect-ratio:1/1;max-height:52dvh;margin:0 auto;border-radius:12px;overflow:hidden;background:#07080e;border:1px solid var(--edge);box-shadow:0 0 0 2px #19130c,0 16px 40px rgba(0,0,0,.82),inset 0 0 36px rgba(0,0,0,.65);touch-action:none;cursor:grab;user-select:none;}
+.stage-wrap:active{cursor:grabbing}
+.stage-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+#bgCanvas{z-index:1;pointer-events:none}
+#glCanvas{z-index:2}
+#rainCanvas{z-index:3;pointer-events:none}
+.vignette{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(80% 78% at 50% 42%,rgba(0,0,0,0) 52%,rgba(4,4,9,.64) 100%);}
+.hud-top{position:absolute;left:10px;right:10px;top:10px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;}
+.pill{font-family:system-ui,-apple-system,sans-serif;font-size:10px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:var(--gold2);background:rgba(7,6,11,.72);border:1px solid rgba(200,164,93,.42);padding:3px 9px;border-radius:999px;backdrop-filter:blur(4px);}
+.pill.dim{color:#c8bfa9;border-color:rgba(200,164,93,.24);font-weight:500;letter-spacing:.06em;text-transform:none;}
+.hint-bot{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:5;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;font-size:10px;letter-spacing:.06em;color:rgba(235,208,148,.78);background:rgba(7,6,11,.58);border:1px solid rgba(200,164,93,.22);padding:2px 9px;border-radius:999px;white-space:nowrap;}
+.loading-mask{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 45%,#121521,#06060a);color:var(--gold2);font-family:system-ui,-apple-system,sans-serif;font-size:12px;letter-spacing:.1em;text-transform:uppercase;transition:opacity .35s ease;}
+.loading-mask.done{opacity:0;pointer-events:none}
+.spinner{width:28px;height:28px;border-radius:50%;border:2px solid rgba(200,164,93,.2);border-top-color:var(--gold2);animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.right-col{display:flex;flex-direction:column;gap:10px;flex:1;}
+.dialog-box{background:linear-gradient(180deg,rgba(19,16,27,.96),rgba(10,8,15,.98));border:1px solid var(--edge);border-radius:10px;padding:11px 13px 12px;box-shadow:inset 0 1px 0 rgba(235,208,148,.1),0 8px 22px rgba(0,0,0,.55);}
+.speaker{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px;}
+.speaker-name{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);}
+.speaker-sub{font-family:system-ui,-apple-system,sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);}
+.dialog-text{min-height:3.6em;font-size:14.5px;line-height:1.42;color:var(--text);}
+.cursor{display:inline-block;width:2px;height:1em;background:var(--gold2);vertical-align:-2px;margin-left:2px;animation:blink .85s steps(1) infinite;}
+@keyframes blink{50%{opacity:0}}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.choice-btn{appearance:none;border:1px solid var(--edge);background:linear-gradient(180deg,#171320,#0d0a13);color:var(--text);font-family:system-ui,-apple-system,sans-serif;font-size:12.5px;font-weight:600;padding:10px 10px;border-radius:8px;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .08s,box-shadow .15s;display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.choice-btn:active{transform:scale(.98)}
+.choice-btn.active{border-color:var(--edge-hi);background:linear-gradient(180deg,#251d14,#140f0c);color:var(--gold2);box-shadow:0 0 0 1px rgba(235,208,148,.22),0 0 16px rgba(200,164,93,.18);}
+.choice-btn:last-child:nth-child(odd){grid-column:1 / -1}
+.choice-tag{font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);}
+.choice-btn.active .choice-tag{color:var(--gold)}
+@media (min-width:740px){.app{max-width:960px;flex-direction:row;align-items:center;gap:18px;padding:20px;}.stage-wrap{width:52%;max-width:480px;max-height:84dvh;flex-shrink:0;}.right-col{width:48%;gap:12px;}.dialog-text{font-size:16px;min-height:4.2em}.choice-btn{padding:11px 12px;font-size:13px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js","./vendor/three":"./vendor/three.module.min.js","../utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js"}}
+</script>
+</head>
+<body>
+<div class="app">
+  <div class="stage-wrap" id="stage">
+    <canvas id="bgCanvas"></canvas>
+    <canvas id="glCanvas"></canvas>
+    <canvas id="rainCanvas"></canvas>
+    <div class="vignette"></div>
+    <div class="hud-top">
+      <div class="pill dim" id="rigPill">3D WebGL · Eye-Lock</div>
+      <div class="pill" id="exprPill">Neutral</div>
+    </div>
+    <div class="hint-bot" id="hintBot">Drag to orbit 3D · Tap face to blink</div>
+    <div class="loading-mask" id="loadingMask">
+      <div class="spinner"></div>
+      <div id="loadingText">Loading 3D Model...</div>
+    </div>
+  </div>
+  <div class="right-col">
+    <div class="dialog-box">
+      <div class="speaker">
+        <span class="speaker-name">Sister Ysolde</span>
+        <span class="speaker-sub">Lamp-Keeper · Lastlight</span>
+      </div>
+      <div class="dialog-text" id="dialogText"></div>
+    </div>
+    <div class="choices" id="choices"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "./vendor/GLTFLoader.js";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
+
+const ACTIONS = [
+  {id:"talk",    label:"Talk",                expr:"neutral",      tag:"Neutral",      line:"Ships used to steer by a lamp like this one. Now it is just the dead, and you."},
+  {id:"trade",   label:"Trade",               expr:"warm",         tag:"Warm",         line:"Come closer to the light, traveler. What I keep is plain: oil, wicks, and a blessing for the road."},
+  {id:"buy",     label:"Buy",                 expr:"pleased",      tag:"Pleased",      line:"A fair trade. Keep it dry and keep it lit, and it will keep you."},
+  {id:"poor",    label:"Can't afford",        expr:"concerned",    tag:"Concerned",    line:"Your purse is lighter than the tide, child. I would give it freely, but the lamp drinks oil, and oil is dear."},
+  {id:"accept",  label:"Accept quest",        expr:"resolute",     tag:"Resolute",     line:"Then go, and carry a little of this flame with you. Bring it back before the dark learns your name."},
+  {id:"decline", label:"Decline quest",       expr:"disappointed", tag:"Disappointed", line:"As you wish. The lamp has waited through worse refusals. It will wait through yours."},
+  {id:"abyss",   label:"Ask about the Abyss", expr:"suspicious",   tag:"Suspicious",   line:"Who told you that word? Some doors beneath the sea are kept shut by silence. Mind whose ear you lend it to."},
+  {id:"lowhp",   label:"Low health",          expr:"worried",      tag:"Worried",      line:"You are bleeding light, child. Sit by the lamp a while. Let it see you whole again."},
+  {id:"leave",   label:"Leave",               expr:"farewell",     tag:"Farewell",     line:"Go with what light you have. I will be here, keeping the lamp, when the storm forgets your name."}
+];
+
+const EXPR_RECIPES = {
+  neutral:      { browInnerUp:0.08, browDownLeft:0.06, browDownRight:0.06, eyeSquintLeft:0.06, eyeSquintRight:0.06, mouthPressLeft:0.08, mouthPressRight:0.08, headPitch:0.0, headYaw:0.0, headRoll:0.0, lean:0.0 },
+  warm:         { mouthSmileLeft:0.56, mouthSmileRight:0.56, cheekSquintLeft:0.34, cheekSquintRight:0.34, eyeSquintLeft:0.22, eyeSquintRight:0.22, browInnerUp:0.14, browOuterUpLeft:0.12, browOuterUpRight:0.12, mouthDimpleLeft:0.16, mouthDimpleRight:0.16, headPitch:-0.02, headYaw:0.03, headRoll:0.04, lean:0.035 },
+  pleased:      { mouthSmileLeft:0.70, mouthSmileRight:0.70, cheekSquintLeft:0.45, cheekSquintRight:0.45, eyeSquintLeft:0.28, eyeSquintRight:0.28, browOuterUpLeft:0.18, browOuterUpRight:0.18, mouthDimpleLeft:0.22, mouthDimpleRight:0.22, headPitch:0.03, headYaw:-0.02, headRoll:-0.03, lean:0.025 },
+  resolute:     { mouthSmileLeft:0.30, mouthSmileRight:0.30, browDownLeft:0.18, browDownRight:0.18, browInnerUp:0.18, eyeSquintLeft:0.14, eyeSquintRight:0.14, mouthPressLeft:0.15, mouthPressRight:0.15, headPitch:-0.04, headYaw:0.0, headRoll:0.0, lean:0.055 },
+  concerned:    { browInnerUp:0.62, browDownLeft:0.26, browDownRight:0.26, mouthFrownLeft:0.42, mouthFrownRight:0.42, mouthShrugLower:0.22, eyeSquintLeft:0.12, eyeSquintRight:0.12, headPitch:0.04, headYaw:0.04, headRoll:0.07, lean:0.03 },
+  worried:      { browInnerUp:0.78, eyeWideLeft:0.22, eyeWideRight:0.22, mouthFrownLeft:0.46, mouthFrownRight:0.46, mouthStretchLeft:0.16, mouthStretchRight:0.16, mouthShrugLower:0.25, headPitch:-0.03, headYaw:-0.02, headRoll:0.06, lean:0.065 },
+  disappointed: { browInnerUp:0.42, browDownLeft:0.30, browDownRight:0.30, mouthFrownLeft:0.56, mouthFrownRight:0.56, mouthPressLeft:0.36, mouthPressRight:0.36, mouthRollLower:0.18, eyeSquintLeft:0.18, eyeSquintRight:0.18, headPitch:0.09, headYaw:-0.07, headRoll:-0.05, lean:-0.02 },
+  suspicious:   { browDownLeft:0.68, browDownRight:0.22, browOuterUpRight:0.42, eyeSquintLeft:0.52, eyeSquintRight:0.36, noseSneerLeft:0.18, noseSneerRight:0.10, mouthPressLeft:0.42, mouthPressRight:0.34, mouthFrownLeft:0.24, mouthFrownRight:0.14, headPitch:-0.04, headYaw:-0.11, headRoll:0.04, lean:0.045 },
+  farewell:     { mouthSmileLeft:0.34, mouthSmileRight:0.34, browInnerUp:0.28, eyeSquintLeft:0.18, eyeSquintRight:0.18, cheekSquintLeft:0.18, cheekSquintRight:0.18, headPitch:0.07, headYaw:0.03, headRoll:0.04, lean:-0.015 }
+};
+
+const VISEME_NAMES = ["viseme_PP","viseme_FF","viseme_TH","viseme_DD","viseme_kk","viseme_CH","viseme_SS","viseme_nn","viseme_RR","viseme_aa","viseme_E","viseme_I","viseme_O","viseme_U"];
+function charToViseme(str, idx) {
+  const c = (str[idx] || "").toLowerCase();
+  const pair = (str.slice(idx, idx + 2) || "").toLowerCase();
+  if (!c || /[\s.,!?;:'\"\-]/.test(c)) return { vis: null, jaw: 0.0 };
+  if (pair === "th") return { vis: "viseme_TH", jaw: 0.24 };
+  if (pair === "ch" || pair === "sh" || pair === "zh") return { vis: "viseme_CH", jaw: 0.22 };
+  if ("pbm".includes(c)) return { vis: "viseme_PP", jaw: 0.05 };
+  if ("fv".includes(c)) return { vis: "viseme_FF", jaw: 0.14 };
+  if ("td".includes(c)) return { vis: "viseme_DD", jaw: 0.22 };
+  if ("kgcqx".includes(c)) return { vis: "viseme_kk", jaw: 0.24 };
+  if ("sz".includes(c)) return { vis: "viseme_SS", jaw: 0.14 };
+  if ("nl".includes(c)) return { vis: "viseme_nn", jaw: 0.22 };
+  if (c === "r") return { vis: "viseme_RR", jaw: 0.24 };
+  if (c === "a") return { vis: "viseme_aa", jaw: 0.50 };
+  if (c === "e") return { vis: "viseme_E",  jaw: 0.36 };
+  if (c === "i" || c === "y") return { vis: "viseme_I", jaw: 0.28 };
+  if (c === "o") return { vis: "viseme_O",  jaw: 0.44 };
+  if (c === "u" || c === "w") return { vis: "viseme_U", jaw: 0.30 };
+  if (c === "h" || c === "j") return { vis: "viseme_aa", jaw: 0.28 };
+  return { vis: "viseme_E", jaw: 0.24 };
+}
+
+const stageEl = document.getElementById("stage");
+const bgCanvas = document.getElementById("bgCanvas");
+const glCanvas = document.getElementById("glCanvas");
+const rainCanvas = document.getElementById("rainCanvas");
+const exprPill = document.getElementById("exprPill");
+const rigPill = document.getElementById("rigPill");
+const dialogTextEl = document.getElementById("dialogText");
+const choicesEl = document.getElementById("choices");
+const loadingMask = document.getElementById("loadingMask");
+const loadingText = document.getElementById("loadingText");
+
+const bgCtx = bgCanvas.getContext("2d");
+const rainCtx = rainCanvas.getContext("2d");
+
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.28;
+pmrem.dispose();
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.08, 20);
+const camTarget = new THREE.Vector3(0, 1.62, 0);
+const baseCamDist = 0.72;
+camera.position.set(0, 1.63, baseCamDist);
+camera.lookAt(camTarget);
+
+const hemiLight = new THREE.HemisphereLight(0x3a5580, 0x1b120b, 0.75);
+scene.add(hemiLight);
+const lanternKey = new THREE.PointLight(0xff9b3d, 3.6, 4.5, 1.6);
+lanternKey.position.set(-0.68, 1.38, 0.72);
+scene.add(lanternKey);
+const warmFill = new THREE.DirectionalLight(0xffc078, 1.1);
+warmFill.position.set(-1.1, 2.1, 1.3);
+scene.add(warmFill);
+const moonRim = new THREE.DirectionalLight(0x6ba6ff, 2.4);
+moonRim.position.set(1.3, 2.35, -1.25);
+scene.add(moonRim);
+const stormRimL = new THREE.DirectionalLight(0x4c78b8, 0.95);
+stormRimL.position.set(-1.4, 2.1, -1.1);
+scene.add(stormRimL);
+const eyeCatch = new THREE.PointLight(0xffe0b2, 0.35, 2.0, 2.0);
+eyeCatch.position.set(-0.18, 1.72, 0.65);
+scene.add(eyeCatch);
+
+let avatarRoot = null;
+const morphMeshes = [];
+const bones = {};
+const restQuat = {};
+const allMorphKeys = new Set();
+const currentMorphs = {};
+
+let orbitYaw = 0, orbitPitch = 0, targetOrbitYaw = 0, targetOrbitPitch = 0;
+let isDragging = false, dragMoved = false, lastPtrX = 0, lastPtrY = 0;
+let activeExpr = "neutral", nodImpulse = 0;
+let blinkVal = 0, blinkPhase = 0, blinkTimer = 1.6, blinkElapsed = 0;
+let fullLine = "", typedCount = 0, typeAccum = 0, isTalking = false;
+let currentViseme = null, currentJawTarget = 0, jawCurrent = 0;
+const visemeWeights = {};
+for (const v of VISEME_NAMES) visemeWeights[v] = 0;
+
+const tmpVec = new THREE.Vector3();
+const tmpVec2 = new THREE.Vector3();
+const tmpQuat = new THREE.Quaternion();
+const tmpQuat2 = new THREE.Quaternion();
+const tmpEuler = new THREE.Euler();
+const tmpMat = new THREE.Matrix4();
+
+const raindrops = Array.from({length: 68}, () => ({ x: Math.random(), y: Math.random(), len: 0.03 + Math.random()*0.055, spd: 0.85 + Math.random()*0.75 }));
+const embers = Array.from({length: 18}, () => ({ x: Math.random()*0.45, y: 0.55 + Math.random()*0.45, vx: 0.04 + Math.random()*0.09, vy: -(0.06 + Math.random()*0.12), r: 1.0 + Math.random()*1.8, life: Math.random() }));
+
+function resize() {
+  const rect = stageEl.getBoundingClientRect();
+  const w = Math.max(256, Math.round(rect.width));
+  const h = Math.max(256, Math.round(rect.height));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  bgCanvas.width = Math.round(w * 0.5);
+  bgCanvas.height = Math.round(h * 0.5);
+  rainCanvas.width = Math.round(w * dpr);
+  rainCanvas.height = Math.round(h * dpr);
+}
+resize();
+window.addEventListener("resize", resize);
+
+stageEl.addEventListener("pointerdown", (e) => {
+  isDragging = true; dragMoved = false; lastPtrX = e.clientX; lastPtrY = e.clientY;
+  stageEl.setPointerCapture(e.pointerId);
+});
+stageEl.addEventListener("pointermove", (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastPtrX, dy = e.clientY - lastPtrY;
+  if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+  targetOrbitYaw = THREE.MathUtils.clamp(targetOrbitYaw - dx * 0.0065, -0.52, 0.52);
+  targetOrbitPitch = THREE.MathUtils.clamp(targetOrbitPitch + dy * 0.0045, -0.24, 0.24);
+});
+function endDrag() { if (!isDragging) return; isDragging = false; if (!dragMoved) triggerBlink(); }
+stageEl.addEventListener("pointerup", endDrag);
+stageEl.addEventListener("pointercancel", endDrag);
+
+function triggerBlink() { if (blinkPhase === 0) { blinkPhase = 1; blinkElapsed = 0; } }
+
+function setExpression(action) {
+  activeExpr = action.expr;
+  exprPill.textContent = action.tag;
+  fullLine = action.line;
+  typedCount = 0; typeAccum = 0; isTalking = true;
+  nodImpulse = (action.expr === "pleased" || action.expr === "warm" || action.expr === "resolute" || action.expr === "farewell") ? 1.0 : 0.35;
+  dialogTextEl.innerHTML = "<span class=\"cursor\"></span>";
+  for (const btn of choicesEl.querySelectorAll(".choice-btn")) {
+    btn.classList.toggle("active", btn.dataset.id === action.id);
+  }
+}
+
+for (const act of ACTIONS) {
+  const btn = document.createElement("button");
+  btn.className = "choice-btn";
+  btn.dataset.id = act.id;
+  btn.innerHTML = "<span>" + act.label + "</span><span class=\"choice-tag\">" + act.tag + "</span>";
+  btn.addEventListener("click", () => setExpression(act));
+  choicesEl.appendChild(btn);
+}
+
+const params = new URLSearchParams(location.search);
+const modelUrl = params.get("model") || "./model.glb";
+
+const loader = new GLTFLoader();
+loader.load(modelUrl, (gltf) => {
+  avatarRoot = gltf.scene;
+  scene.add(avatarRoot);
+  avatarRoot.traverse((obj) => {
+    if (obj.isBone) { bones[obj.name] = obj; restQuat[obj.name] = obj.quaternion.clone(); }
+    if (obj.isMesh) {
+      if (obj.name && obj.name.toLowerCase().includes("glass")) obj.visible = false;
+      obj.frustumCulled = false;
+      if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
+        morphMeshes.push(obj);
+        for (const k of Object.keys(obj.morphTargetDictionary)) {
+          allMorphKeys.add(k);
+          if (!(k in currentMorphs)) currentMorphs[k] = 0;
+        }
+      }
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && m.isMeshStandardMaterial) {
+          if (obj.name && obj.name.toLowerCase().includes("eye") && !obj.name.toLowerCase().includes("lash") && !obj.name.toLowerCase().includes("ao")) {
+            m.roughness = Math.min(m.roughness ?? 0.3, 0.14); m.metalness = 0.0; m.envMapIntensity = 1.25;
+          } else if (obj.name && obj.name.toLowerCase().includes("hair")) {
+            m.envMapIntensity = 0.45;
+            if (m.transparent) { m.alphaTest = 0.25; m.depthWrite = true; }
+          } else { m.envMapIntensity = 0.55; }
+        }
+      }
+    }
+  });
+
+  const relaxArm = (name, zRad, xRad) => {
+    if (bones[name]) {
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(xRad, 0, zRad));
+      bones[name].quaternion.copy(restQuat[name]).multiply(q);
+      restQuat[name] = bones[name].quaternion.clone();
+    }
+  };
+  relaxArm("LeftArm", 1.12, 0.08);
+  relaxArm("RightArm", -1.12, 0.08);
+  relaxArm("LeftShoulder", 0.06, 0.0);
+  relaxArm("RightShoulder", -0.06, 0.0);
+
+  avatarRoot.updateMatrixWorld(true);
+  const headPos = new THREE.Vector3();
+  if (bones.LeftEye && bones.RightEye) {
+    bones.LeftEye.getWorldPosition(tmpVec);
+    bones.RightEye.getWorldPosition(tmpVec2);
+    headPos.copy(tmpVec).add(tmpVec2).multiplyScalar(0.5);
+  } else if (bones.Head) {
+    bones.Head.getWorldPosition(headPos); headPos.y += 0.07;
+  } else {
+    new THREE.Box3().setFromObject(avatarRoot).getCenter(headPos);
+  }
+  camTarget.set(headPos.x, headPos.y - 0.032, headPos.z);
+  lanternKey.position.set(camTarget.x - 0.65, camTarget.y - 0.18, camTarget.z + 0.68);
+  eyeCatch.position.set(camTarget.x - 0.16, camTarget.y + 0.09, camTarget.z + 0.62);
+
+  loadingMask.classList.add("done");
+  setExpression(ACTIONS[0]);
+
+  window.__YSOLDE3D = {
+    ready: true,
+    morphCount: allMorphKeys.size,
+    hasEyeBones: Boolean(bones.LeftEye && bones.RightEye),
+    setOrbit: (y, p) => { targetOrbitYaw = y; targetOrbitPitch = p; orbitYaw = y; orbitPitch = p; },
+    triggerAction: (id) => { const a = ACTIONS.find(x => x.id === id); if (a) setExpression(a); },
+    triggerBlink,
+    getState: () => ({
+      expr: activeExpr, isTalking, typedCount, blinkVal, jawCurrent, orbitYaw, orbitPitch, fps: fpsSmooth,
+      eyeLeftRot: bones.LeftEye ? bones.LeftEye.rotation.toArray().slice(0,3) : null,
+      eyeRightRot: bones.RightEye ? bones.RightEye.rotation.toArray().slice(0,3) : null,
+      activeMorphs: Object.fromEntries(Object.entries(currentMorphs).filter(([,v]) => v > 0.05))
+    })
+  };
+}, (xhr) => {
+  if (xhr.total) loadingText.textContent = "Loading 3D Model... " + Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)) + "%";
+}, (err) => {
+  console.error("GLB load failed:", err);
+  loadingText.textContent = "Model failed to load";
+});
+
+function setMorph(name, value) {
+  if (!allMorphKeys.has(name)) return;
+  currentMorphs[name] = value;
+  for (const m of morphMeshes) {
+    const idx = m.morphTargetDictionary[name];
+    if (idx !== undefined) m.morphTargetInfluences[idx] = value;
+  }
+}
+
+function drawBackdrop(t, flicker) {
+  const w = bgCanvas.width, h = bgCanvas.height;
+  const g = bgCtx.createRadialGradient(w*0.16, h*0.24, 4, w*0.5, h*0.45, w*0.95);
+  g.addColorStop(0, "rgba(38,48,74,1)"); g.addColorStop(0.45, "#0d1322"); g.addColorStop(1, "#05060b");
+  bgCtx.fillStyle = g; bgCtx.fillRect(0, 0, w, h);
+  const lhX = w*0.14, lhY = h*0.18;
+  bgCtx.save(); bgCtx.translate(lhX, lhY); bgCtx.rotate(Math.sin(t*0.35)*0.18 + 0.14);
+  const bg2 = bgCtx.createLinearGradient(0, 0, w*0.85, 0);
+  bg2.addColorStop(0, "rgba(255,212,135," + (0.26*flicker).toFixed(3) + ")");
+  bg2.addColorStop(0.45, "rgba(255,190,110," + (0.08*flicker).toFixed(3) + ")");
+  bg2.addColorStop(1, "rgba(255,180,100,0)");
+  bgCtx.fillStyle = bg2; bgCtx.beginPath(); bgCtx.moveTo(0,-3); bgCtx.lineTo(w*0.85,-h*0.14); bgCtx.lineTo(w*0.85,h*0.14); bgCtx.lineTo(0,3); bgCtx.closePath(); bgCtx.fill(); bgCtx.restore();
+  const lg = bgCtx.createRadialGradient(lhX, lhY, 1, lhX, lhY, w*0.12);
+  lg.addColorStop(0, "rgba(255,232,175," + (0.75*flicker).toFixed(3) + ")");
+  lg.addColorStop(0.35, "rgba(255,175,85," + (0.22*flicker).toFixed(3) + ")");
+  lg.addColorStop(1, "rgba(255,160,70,0)");
+  bgCtx.fillStyle = lg; bgCtx.beginPath(); bgCtx.arc(lhX, lhY, w*0.12, 0, Math.PI*2); bgCtx.fill();
+  const lanG = bgCtx.createRadialGradient(w*0.08, h*0.84, 2, w*0.08, h*0.84, w*0.42);
+  lanG.addColorStop(0, "rgba(255,152,55," + (0.32*flicker).toFixed(3) + ")");
+  lanG.addColorStop(0.5, "rgba(200,98,28," + (0.10*flicker).toFixed(3) + ")");
+  lanG.addColorStop(1, "rgba(0,0,0,0)");
+  bgCtx.fillStyle = lanG; bgCtx.fillRect(0, 0, w, h);
+}
+
+function drawRainAndEmbers(dt, flicker) {
+  const w = rainCanvas.width, h = rainCanvas.height;
+  rainCtx.clearRect(0, 0, w, h);
+  rainCtx.strokeStyle = "rgba(185,212,248,0.22)";
+  rainCtx.lineWidth = Math.max(1, w * 0.0018);
+  rainCtx.beginPath();
+  for (const r of raindrops) {
+    r.y += r.spd * dt; r.x -= r.spd * 0.24 * dt;
+    if (r.y > 1.06) { r.y = -0.06; r.x = Math.random() * 1.25; }
+    if (r.x < -0.1) r.x += 1.25;
+    const x1 = r.x * w, y1 = r.y * h;
+    rainCtx.moveTo(x1, y1); rainCtx.lineTo(x1 - r.len*0.24*w, y1 + r.len*h);
+  }
+  rainCtx.stroke();
+  for (const e of embers) {
+    e.x += e.vx * dt; e.y += e.vy * dt; e.life += dt * 0.45;
+    if (e.life > 1 || e.y < 0.05 || e.x > 0.95) { e.x = Math.random()*0.22; e.y = 0.72 + Math.random()*0.28; e.life = 0; }
+    const alpha = Math.sin(e.life * Math.PI) * 0.65 * flicker;
+    rainCtx.fillStyle = "rgba(255,176,78," + alpha.toFixed(3) + ")";
+    rainCtx.beginPath(); rainCtx.arc(e.x*w, e.y*h, e.r, 0, Math.PI*2); rainCtx.fill();
+  }
+}
+
+function updateEyeContact() {
+  if (!bones.Head || !bones.LeftEye || !bones.RightEye) return;
+  avatarRoot.updateMatrixWorld(true);
+  for (const eye of [bones.LeftEye, bones.RightEye]) {
+    const parent = eye.parent;
